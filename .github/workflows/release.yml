@@ -1,0 +1,54 @@
+name: Test and publish
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm run build
+      - run: |
+          tar tzf ./*.tgz | LC_ALL=C sort | diff -u <(printf '%s\n' package/LICENSE package/README.md package/package.json package/src/index.d.ts package/src/index.js) -
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'charliejamesdevzx/bboy-utils'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com
+          scope: '@charliejamesdevzx'
+      - name: Check tag and build
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          npm run build
+      - name: Publish and compare the registry archive
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          file=$(echo ./*.tgz)
+          npm publish "$file" --ignore-scripts --registry=https://npm.pkg.github.com
+          mkdir -p "$RUNNER_TEMP/verify"
+          npm pack "@charliejamesdevzx/bboy-utils@${GITHUB_REF_NAME#v}" --ignore-scripts --registry=https://npm.pkg.github.com --pack-destination "$RUNNER_TEMP/verify"
+          cmp "$file" "$RUNNER_TEMP/verify/$(basename "$file")"

@@ -1,0 +1,28 @@
+{
+  "name": "@charliejamesdevzx/bboy-utils",
+  "version": "1.0.0",
+  "description": "Lazy, typed utilities for deduplicating records and batching API payloads by count or weight.",
+  "license": "MIT",
+  "author": "charliejamesdevzx",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/charliejamesdevzx/bboy-utils.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "types": "./src/index.d.ts",
+  "files": ["src/index.js", "src/index.d.ts"],
+  "scripts": {
+    "test": "node --test test/index.test.js",
+    "build": "node --check src/index.js && node --test test/index.test.js && npm pack --ignore-scripts"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}
