@@ -45,3 +45,17 @@ export function* batchByWeight(items, limit, weightOf) {
   }
   if (batch.length) yield batch
 }
+
+/** Pull at most one batch at a time, closing the source on early return. */
+export async function* chunkAsync(items, limit) {
+  checkLimit(limit)
+  let batch = []
+  for await (const item of items) {
+    batch.push(await item)
+    if (batch.length === limit) {
+      yield batch
+      batch = []
+    }
+  }
+  if (batch.length) yield batch
+}

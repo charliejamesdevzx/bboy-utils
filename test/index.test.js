@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { batchByWeight, chunk, uniqueBy } from '@charliejamesdevzx/bboy-utils'
+import { batchByWeight, chunk, chunkAsync, uniqueBy } from '@charliejamesdevzx/bboy-utils'
 
 const identity = value => value
 
@@ -82,4 +82,54 @@ test('all 1024 five-item sequences preserve order, budget and greedy boundaries'
       if (i+1 < batches.length) assert.ok(total + batches[i+1][0] > 5)
     })
   }
+})
+
+test('async chunks preserve order and flush only nonempty tails', async () => {
+  for (const input of [[], [1, 2], [1, 2, 3]]) {
+    async function* source() { yield* input }
+    for (const items of [source(), input.map(x => Promise.resolve(x))]) {
+      const batches = []
+      for await (const batch of chunkAsync(items, 2)) batches.push(batch)
+      assert.deepEqual(batches, [...chunk(input, 2)])
+    }
+  }
+})
+
+test('invalid async limits fail before opening the source', async () => {
+  const items = { [Symbol.asyncIterator]() { assert.fail('opened source') } }
+  for (const limit of [0, -1, 1.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    await assert.rejects(chunkAsync(items, limit).next(), RangeError)
+  }
+})
+
+test('source errors propagate without emitting incomplete batches', async () => {
+  const error = new Error('stream failed')
+  async function* source() { yield 1; throw error }
+  await assert.rejects(chunkAsync(source(), 2).next(), error)
+})
+
+test('chunkAsync reads lazily and awaits source cleanup on break', async () => {
+  const nextTurn = () => new Promise(resolve => setImmediate(resolve))
+  let pulled = 0
+  let cleaned = false
+  async function* source() {
+    try {
+      while (pulled < 5) yield ++pulled
+    } finally {
+      await nextTurn()
+      cleaned = true
+    }
+  }
+
+  const batches = []
+  for await (const batch of chunkAsync(source(), 2)) {
+    batches.push(batch)
+    await nextTurn()
+    assert.equal(pulled, 2)
+    assert.equal(cleaned, false)
+    break
+  }
+  assert.equal(cleaned, true)
+  assert.equal(pulled, 2)
+  assert.deepEqual(batches, [[1, 2]])
 })

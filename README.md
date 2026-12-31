@@ -48,3 +48,23 @@ Inputs are synchronous iterables. Each result is a single-use generator. Budgets
 Use Node 24 and npm. Run `npm test` for the runtime suite or `npm run build` to check syntax, run tests and create the distribution archive. No install step is needed. With TypeScript available, run `tsc --strict --noEmit --target es2022 --module nodenext test/types.mts`.
 
 Contributions are welcome. Include a small reproducer, the expected output and a regression test. Please discuss API changes first. Report sensitive issues privately through GitHub’s security reporting feature if enabled. Keep credentials and real customer data out of examples.
+
+## Batch an asynchronous stream (unreleased)
+
+Use `chunkAsync` for a paginated feed that yields one record at a time.
+The next batch waits until your loop requests it, so a slow upload applies
+backpressure to the source.
+
+```js
+import { chunkAsync } from '@charliejamesdevzx/bboy-utils'
+
+async function upload(records, send) {
+  for await (const batch of chunkAsync(records, 100)) {
+    await send(batch)
+  }
+}
+```
+
+The limit must be a positive safe integer. Validation happens on the first
+iteration. A clean end flushes the final partial batch. A source error
+propagates without sending a partial batch. Earlier uploads are not rolled back.
